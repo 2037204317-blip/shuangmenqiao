@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>文脉流芳 · 大济26进士的千年传承</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts-wordcloud@2.1.0/dist/echarts-wordcloud.min.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700;900&display=swap');
+        
+        :root {
+            --paper-bg: #f5f1e7;       
+            --ink-main: #2c3e50;       
+            --seal-red: #b93a32;       
+            --wood-gold: #c69c6d;      
+            --glass-bg: rgba(253, 251, 247, 0.85); 
+            --gray-blue: #505372;      
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; outline: none; }
+        
+        body {
+            font-family: 'Noto Serif SC', serif; 
+            background-color: var(--paper-bg);
+            background-image: linear-gradient(rgba(198, 156, 109, 0.1) 1px, transparent 1px), 
+                              linear-gradient(90deg, rgba(198, 156, 109, 0.1) 1px, transparent 1px);
+            background-size: 30px 30px; 
+            color: var(--ink-main); 
+            overflow: hidden; 
+            height: 100vh;
+            display: flex; flex-direction: column;
+        }
+
+        /* 顶部导航（与第一、二页统一） */
+        .header { 
+            height: 80px; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            padding: 0 40px; 
+            border-bottom: 2px solid rgba(198, 156, 109, 0.3); 
+            background: linear-gradient(180deg, rgba(245,241,231,0.98) 0%, rgba(245,241,231,0) 100%);
+            flex-shrink: 0; 
+            z-index: 100;
+        }
+        .header-logo { 
+            font-size: 28px; 
+            color: #2c3e50; 
+            font-weight: 900; 
+            letter-spacing: 5px; 
+            text-shadow: 2px 2px 10px rgba(185,58,50,0.1);
+            white-space: nowrap;
+        }
+        .header-logo span { color: #b93a32; }
+        
+        /* 导航按钮区域（右侧，加宽） */
+        .header-nav {
+            display: flex;
+            gap: 30px;
+            background: rgba(255,255,255,0.5);
+            padding: 6px 20px;
+            border-radius: 50px;
+            backdrop-filter: blur(4px);
+            margin-left: auto;
+        }
+        .nav-btn {
+            font-size: 16px;
+            font-weight: 900;
+            color: #64748b;
+            text-decoration: none;
+            padding: 10px 24px;
+            border-radius: 40px;
+            transition: all 0.3s;
+            white-space: nowrap;
+        }
+        .nav-btn:hover, .nav-btn.active {
+            background: var(--seal-red);
+            color: #fff;
+            box-shadow: 0 4px 12px rgba(185,58,50,0.3);
+        }
+
+        /* 主体网格 */
+        .dashboard-grid { 
+            display: grid; 
+            grid-template-columns: 20% 56% 20%;  
+            gap: 20px; 
+            padding: 20px 40px; 
+            height: calc(100vh - 80px); 
+            justify-content: space-between;
+        }
+
+        /* 公共玻璃卡片样式 */
+        .glass-card { 
+            background: linear-gradient(135deg, rgba(255,255,255,0.95) 0%, rgba(253, 251, 247, 0.8) 100%); 
+            border: 1px solid rgba(198,156,109,0.4); border-radius: 12px; 
+            box-shadow: 0 10px 30px rgba(44, 62, 80, 0.05); 
+            display: flex; flex-direction: column; position: relative; overflow: hidden;
+            transition: transform 0.3s ease;
+        }
+        
+        .card-title { 
+            padding: 14px 20px 10px; font-size: 16px; font-weight: 900; color: var(--ink-main); 
+            border-bottom: 1px dashed rgba(198, 156, 109, 0.3); 
+            display: flex; justify-content: space-between; align-items: center; 
+            flex-shrink: 0;
+        }
+        .card-title-left { display: flex; align-items: center; gap: 8px; }
+        .card-title-left::before { content: ''; width: 5px; height: 16px; background: var(--seal-red); border-radius: 2px;}
+
+        /* ========= 左栏：风云榜 ========= */
+        .left-col { 
+            display: flex; flex-direction: column; gap: 18px; height: 100%; overflow-y: auto; padding-right: 5px;
+        }
+        .left-col::-webkit-scrollbar { width: 4px; }
+        .left-col::-webkit-scrollbar-thumb { background: rgba(198, 156, 109, 0.5); border-radius: 4px; }
+
+        .rank-header { 
+            font-size: 26px; font-weight: 900; color: var(--ink-main); margin-bottom: 8px; letter-spacing: 2px; display: flex; align-items: center; gap: 12px;
+        }
+        .rank-header i { color: var(--seal-red); font-style: normal; font-size: 30px; }
+        .rank-sub { font-size: 15px; color: var(--wood-gold); font-weight: bold; margin-bottom: 18px; letter-spacing: 1px;}
+
+        .rank-item {
+            background: linear-gradient(90deg, rgba(255,255,255,0.9), rgba(253, 251, 247, 0.9));
+            border: 1px solid rgba(198,156,109,0.3); border-left: 5px solid var(--seal-red);
+            border-radius: 12px; padding: 20px; position: relative; overflow: hidden;
+            display: flex; flex-direction: column; gap: 8px; transition: 0.3s;
+            cursor: pointer; min-height: 130px; justify-content: center;
+        }
+        .rank-item:nth-child(even) { border-left-color: var(--wood-gold); }
+        .rank-item:hover { transform: translateX(6px); background: #fff; box-shadow: 0 6px 18px rgba(185, 58, 50, 0.12); }
+        
+        .rank-num-watermark {
+            position: absolute; right: -5px; bottom: -15px; font-size: 90px; font-family: 'Courier New', monospace;
+            font-weight: 900; color: rgba(198, 156, 109, 0.12); pointer-events: none; line-height: 1; transition: 0.3s;
+        }
+        .rank-item:hover .rank-num-watermark { color: rgba(185, 58, 50, 0.12); transform: scale(1.05); }
+        
+        .rank-year { font-family: 'Courier New', monospace; font-size: 16px; font-weight: 900; color: var(--seal-red); }
+        .rank-item:nth-child(even) .rank-year { color: var(--wood-gold); }
+        .rank-title { font-size: 18px; font-weight: 900; color: var(--ink-main); letter-spacing: 1px; z-index: 2;}
+        .rank-desc { font-size: 13px; color: #555; font-weight: 600; line-height: 1.6; z-index: 2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;}
+
+        /* ========= 中栏核心 ========= */
+        .center-col { 
+            height: 100%; display: flex; flex-direction: column; position: relative;
+        }
+        .center-bg {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: url('background-image.png'); 
+            background-size: cover; background-position: center; opacity: 0.65; z-index: 0; pointer-events: none;
+            -webkit-mask-image: radial-gradient(circle at center, rgba(0,0,0,1) 40%, rgba(0,0,0,0) 90%);
+            mask-image: radial-gradient(circle at center, rgba(0,0,0,1) 40%, rgba(0,0,0,0) 90%);
+        }
+        .merged-intro {
+            position: relative; z-index: 2; padding: 10px 40px; text-align: center; 
+        }
+        .intro-heading { 
+            font-size: 24px; font-weight: 900; color: var(--seal-red); margin-bottom: 10px; letter-spacing: 4px;
+            text-shadow: 0 0 10px rgba(255,255,255,0.9), 0 0 20px rgba(255,255,255,0.8);
+        }
+        .intro-p { 
+            font-size: 17px; color: var(--ink-main); line-height: 1.8; font-weight: 600; text-align: justify; text-indent: 2em;
+            text-shadow: 0 0 8px rgba(255,255,255,1), 0 2px 4px rgba(255,255,255,0.9); 
+        }
+        .intro-p b { color: var(--seal-red); margin: 0 3px; font-size: 17px;}
+        
+        .graph-container {
+            position: relative; z-index: 2; flex: 1; min-height: 0; width: 100%;
+        }
+
+        /* ========= 右栏 ========= */
+        .right-col { display: flex; flex-direction: column; gap: 15px; height: 100%; }
+        .right-card { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+        #card-pie { flex: 3; }
+        #card-bar { flex: 3; }
+        #card-word { flex: 4; }
+        .chart-box { flex: 1; width: 100%; height: 100%; position: relative; padding: 10px; }
+
+        @media (max-width: 1200px) {
+            .header { padding: 0 20px; }
+            .header-nav { gap: 15px; padding: 4px 12px; }
+            .nav-btn { font-size: 14px; padding: 6px 16px; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="main-content">
+    <header class="header">
+        <div class="header-logo">双门桥 <span>・ 大济进士村科举传奇</span></div>
+        
+        <div class="header-nav">
+            <a href="page1.html" class="nav-btn">匠造精微</a>
+            <a href="page2.html" class="nav-btn">稽古证史</a>
+            <a href="#" class="nav-btn active">文脉流芳</a>
+        </div>
+    </header>
+
+    <div class="dashboard-grid">
+        <!-- 左栏保持不变 -->
+        <div class="left-col">
+            <div>
+                <div class="rank-header"><i>|</i> 大济科举风云榜</div>
+                <div class="rank-sub">宋仁宗至宋理宗年间 · 跨越230年</div>
+            </div>
+            <div class="rank-item">
+                <div class="rank-num-watermark">1</div>
+                <div class="rank-year">公元 1024 年 · 宋天圣二年</div>
+                <div class="rank-title">始祖首登金榜 桥坊始建</div>
+                <div class="rank-desc">吴崇煦长子吴榖中进士，创下大济科举首胜。乡亲为庆贺，于临清桥头加建牌坊式桥门。</div>
+            </div>
+            <div class="rank-item">
+                <div class="rank-num-watermark">2</div>
+                <div class="rank-year">公元 1034 年 · 宋景祐元年</div>
+                <div class="rank-title">十年一门双进士 桥名双门</div>
+                <div class="rank-desc">次子吴毂相继中榜。桥另一端再建“双桂坊”，自此更名“双门桥”，寓意一门双桂。</div>
+            </div>
+            <div class="rank-item">
+                <div class="rank-num-watermark">3</div>
+                <div class="rank-year">公元 1073 年 · 宋熙宁六年</div>
+                <div class="rank-title">吴畀吴翊 兄弟同榜齐名</div>
+                <div class="rank-desc">吴毂之子吴畀与吴翊同科进士。吴畀后拒学士推荐，重气节；吴翊官至池州通判。</div>
+            </div>
+            <div class="rank-item">
+                <div class="rank-num-watermark">4</div>
+                <div class="rank-year">公元 1112 年 · 宋政和二年</div>
+                <div class="rank-title">四人同科 舅甥同登金榜</div>
+                <div class="rank-desc">大济科举爆发，吴彦申等四人同科。更传佳话的是，吴彦申与其外甥（抗金名将李纲）同榜。</div>
+            </div>
+            <div class="rank-item">
+                <div class="rank-num-watermark">5</div>
+                <div class="rank-year">公元 1256 年 · 宋宝祐四年</div>
+                <div class="rank-title">历时230年 铸就科举神话</div>
+                <div class="rank-desc">自1024至1256年，不足300人的小村共走出26名进士，占庆元全县77.4%。</div>
+            </div>
+        </div>
+
+        <div class="center-col">
+            <div class="center-bg"></div>
+   <div class="merged-intro">
+    <div class="intro-heading">大济文脉 · 千年一村</div>
+    <div class="intro-p">
+        方圆不足一里，人口不过三百，230余年间却走出<b>26位进士</b>。这不是偶然，而是一方水土的集体觉醒。他们让<b>双门桥</b>从“临清”更名“双门”，让一座普通石桥成了“一门双进士”的功名之门。<b>李纲、文天祥、朱熹、王阳明</b>等历史巨擘在此留下足迹，与大济子弟交相辉映。吴氏先祖创办“豹隐洞书堂”，开庆元教育之先河；立下“家训四箴”，以父子、兄弟、夫妇、朋友四箴为纲，将诗书礼乐融进血脉。于是，这座小村成了华夏重教崇文的缩影，这座桥成了跨越千年的精神坐标。
+    </div>
+</div>
+            <div class="graph-container">
+                <div id="chart-graph" style="width:100%; height:100%;"></div>
+            </div>
+        </div>
+
+        <div class="right-col">
+            <div class="glass-card right-card" id="card-pie">
+                <div class="card-title"><div class="card-title-left">宋代庆元县进士地域分布图</div></div>
+                <div id="chart-pie" class="chart-box"></div>
+            </div>
+
+            <div class="glass-card right-card" id="card-bar">
+                <div class="card-title"><div class="card-title-left">历代官员产出</div></div>
+                <div id="chart-bar" class="chart-box"></div>
+            </div>
+
+            <div class="glass-card right-card" id="card-word">
+                <div class="card-title"><div class="card-title-left">大济进士村核心文化标签</div></div>
+                <div id="chart-word" class="chart-box" style="padding: 0;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const colors = { red: '#b93a32', gold: '#c69c6d', ink: '#2c3e50', grayBlue: '#505372', paper: '#f5f1e7' };
+    let chartGraph, chartPie, chartBar, chartWord;
+
+    window.onload = function() {
+        initGraphChart();    
+        initPieChart();      
+        initBarChart();      
+        initWordCloud();     
+
+        window.addEventListener('resize', () => {
+            chartGraph.resize(); chartPie.resize(); chartBar.resize(); chartWord.resize();
+        });
+    };
+
+    // ================= 1. 关系图谱 =================
+    function initGraphChart() {
+        chartGraph = echarts.init(document.getElementById('chart-graph'));
+
+        const graphData = [
+            { id: '0', name: '大济吴氏宗族', symbolSize: 48, category: 0 },
+            { id: '1', name: '双门桥', symbolSize: 42, category: 3 },
+            { id: '2', name: '吴崇煦(始祖)', symbolSize: 38, category: 0 },
+            { id: '3', name: '豹隐洞书堂', symbolSize: 32, category: 3 },
+            { id: '4', name: '日涉园书院', symbolSize: 32, category: 3 },
+            { id: '10', name: '吴榖(1024)', symbolSize: 28, category: 1 },
+            { id: '11', name: '吴毂(1034)', symbolSize: 28, category: 1 },
+            { id: '12', name: '吴畀(1073)', symbolSize: 24, category: 1 },
+            { id: '13', name: '吴翊(1073)', symbolSize: 24, category: 1 },
+            { id: '14', name: '吴彦申(1112)', symbolSize: 28, category: 1 },
+            { id: '15', name: '吴淇(清官)', symbolSize: 24, category: 1 },
+            { id: '16', name: '吴俸(明)', symbolSize: 24, category: 1 },
+            { id: '20', name: '李纲(名将)', symbolSize: 38, category: 2 },
+            { id: '21', name: '文天祥(名相)', symbolSize: 34, category: 2 },
+            { id: '22', name: '朱熹(理学)', symbolSize: 34, category: 2 },
+            { id: '23', name: '王阳明', symbolSize: 28, category: 2 },
+            { id: '24', name: '陆陇其', symbolSize: 28, category: 2 },
+            { id: '30', name: '吴桓(进士)', symbolSize: 28, category: 1 },
+            { id: '31', name: '孔繁豪(后裔)', symbolSize: 26, category: 2 },
+            { id: '32', name: '吴复勇(传人)', symbolSize: 24, category: 3 },
+            { id: '33', name: '周茂源(知府)', symbolSize: 24, category: 2 }
+        ];
+
+        const graphLinks = [
+            { source: '0', target: '2' }, { source: '0', target: '1' }, { source: '2', target: '3' },
+            { source: '3', target: '10' }, { source: '2', target: '10' }, { source: '2', target: '11' },
+            { source: '10', target: '1' }, { source: '11', target: '1' }, { source: '11', target: '12' },
+            { source: '11', target: '13' }, { source: '12', target: '13' }, { source: '0', target: '14' },
+            { source: '14', target: '20' }, { source: '20', target: '14' }, { source: '0', target: '21' },
+            { source: '21', target: '0' }, { source: '0', target: '4' }, { source: '4', target: '24' },
+            { source: '0', target: '22' }, { source: '0', target: '23' }, { source: '0', target: '15' },
+            { source: '0', target: '16' }, { source: '30', target: '14' }, { source: '0', target: '31' },
+            { source: '0', target: '32' }, { source: '4', target: '33' }
+        ];
+
+        chartGraph.setOption({
+            tooltip: { formatter: '{b}' },
+            legend: {
+                data: ['家族核心', '吴氏进士', '历史巨擘', '教育与古迹'], bottom: 5,
+                textStyle: { fontWeight: 'bold', color: '#2c3e50', fontSize: 11, backgroundColor: 'rgba(255,255,240,0.7)', padding: [2,6], borderRadius: 4 },
+                itemWidth: 12, itemHeight: 12, icon: 'circle'
+            },
+            color: [colors.red, colors.gold, colors.ink, colors.grayBlue],
+            series: [{
+                type: 'graph', layout: 'force', animation: false, roam: true, scaleLimit: { max: 8, min: 0.3 }, draggable: true,
+                label: { 
+                    show: true, position: 'right', formatter: '{b}', 
+                    fontSize: 13, fontWeight: '900', color: '#2c3e50',
+                    backgroundColor: 'rgba(255,255,240,0.85)', padding: [4,8], borderRadius: 6
+                },
+                edgeSymbol: ['none', 'none'],
+                lineStyle: {
+                    color: {
+                        type: 'linear', x: 0, y: 0, x2: 1, y2: 0,
+                        colorStops: [{ offset: 0, color: colors.red }, { offset: 1, color: colors.gold }]
+                    },
+                    width: 3, curveness: 0.2, opacity: 0.8
+                },
+                categories: [{name:'家族核心'},{name:'吴氏进士'},{name:'历史巨擘'},{name:'教育与古迹'}],
+                force: { edgeLength: [90, 160], repulsion: 320, gravity: 0.08 },
+                data: graphData,
+                links: graphLinks
+            }]
+        });
+    }
+
+    // ================= 2. 饼图（真实数据） =================
+    function initPieChart() {
+        chartPie = echarts.init(document.getElementById('chart-pie'));
+        
+        const pieData = [
+            { value: 26, name: '大济吴氏进士', itemStyle: { color: colors.red } },
+            { value: 5, name: '全县其他区域', itemStyle: { color: colors.grayBlue } }
+        ].sort(function (a, b) { return a.value - b.value; });
+
+        chartPie.setOption({
+            tooltip: { trigger: 'item', formatter: '{b} : {c} 人 ({d}%)' },
+            series: [
+                {
+                    name: '地域占比', type: 'pie',
+                    radius: ['15%', '55%'],
+                    center: ['50%', '55%'],
+                    data: pieData,
+                    roseType: 'radius',
+                    label: {
+                        color: colors.ink,
+                        fontWeight: '900',
+                        fontSize: 11
+                    },
+                    labelLine: {
+                        lineStyle: { color: 'rgba(198, 156, 109, 0.7)', width: 1.5 },
+                        smooth: 0.2, length: 5, length2: 10
+                    },
+                    itemStyle: {
+                        shadowBlur: 15,
+                        shadowOffsetY: 5,
+                        shadowColor: 'rgba(0, 0, 0, 0.2)',
+                        borderRadius: 4
+                    },
+                    animationType: 'scale',
+                    animationEasing: 'elasticOut',
+                    animationDelay: function (idx) {
+                        return Math.random() * 400;
+                    }
+                }
+            ]
+        });
+    }
+
+    // ================= 3. 柱状图（真实官员人数：北宋18、南宋7、明清3） =================
+    function initBarChart() {
+        chartBar = echarts.init(document.getElementById('chart-bar'));
+        
+        const categories = ['北宋', '南宋', '明清'];
+        const officerCounts = [18, 7, 3];
+
+        chartBar.setOption({
+            tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: '{b} : {c} 人' },
+            grid: { top: 20, bottom: 20, left: '20%', right: '18%', containLabel: true },  
+            xAxis: { type: 'value', show: false },
+            yAxis: { 
+                type: 'category', 
+                data: categories, 
+                axisLine: { show: false }, 
+                axisTick: { show: false }, 
+                axisLabel: { fontWeight: 'bold', color: colors.ink, fontSize: 13, margin: 12 }  
+            },
+            series: [{
+                name: '官员人数',
+                type: 'bar',
+                barWidth: 20,
+                data: officerCounts,
+                itemStyle: {
+                    borderRadius: 10,
+                    color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                        { offset: 0, color: '#b93a32' },
+                        { offset: 1, color: '#c69c6d' }
+                    ])
+                },
+                label: { 
+                    show: true, 
+                    position: 'right', 
+                    distance: 12, 
+                    formatter: '{c} 人', 
+                    fontWeight: '900', 
+                    color: colors.ink, 
+                    fontSize: 14 
+                },
+                showBackground: true, 
+                backgroundStyle: { color: 'rgba(198,156,109,0.15)', borderRadius: 10 },
+                animationEasing: 'elasticOut',
+                animationDelay: function (idx) { return idx * 200; }
+            }]
+        });
+    }
+
+    // ================= 4. 词云（50个关键词，等大字体） =================
+    function initWordCloud() {
+        chartWord = echarts.init(document.getElementById('chart-word'));
+
+        const wordList = [
+            '26进士', '吴榖', '吴毂', '吴畀', '吴翊', '吴彦申', '吴逵', '吴兢', '吴枢', '吴淇', '吴俸',
+            '一门双进士', '兄弟同榜', '四人同科', '舅甥同登', '吴氏家训', '父子箴', '兄弟箴', '夫妇箴', '朋友箴',
+            '豹隐洞书堂', '日涉园书院', '文昌阁', '书田制度', '李纲', '文天祥', '朱熹', '王阳明', '陆陇其', '孔繁豪',
+            '双门桥', '双桂联坊', '吴氏宗祠', '古地道', '扁鹊庙', '金甃街', '迎旨门', '聿新堂', '修德堂', '慎修堂',
+            '端午走桥', '百家宴', '月山春晚', '二都戏', '菇民信仰', '桥庙合一', '榫卯技艺', '五层防潮', '廊桥模型',
+            '庆元方言', '黄皮豆干', '竹筒饭', '香菇之源', '红菌干'
+        ];
+        const wordData = wordList.map(name => ({ name, value: 1 }));
+
+        chartWord.setOption({
+            tooltip: { show: true, formatter: '{b}' },
+            series: [{
+                type: 'wordCloud', shape: 'circle', keepAspect: true,
+                left: 'center', top: 'center', width: '90%', height: '90%',
+                sizeRange: [16, 16], rotationRange: [-30, 30], rotationStep: 15, gridSize: 12,
+                textStyle: { fontFamily: 'Noto Serif SC', fontWeight: 'bold', color: () => [colors.red, colors.gold, colors.ink, colors.grayBlue][Math.floor(Math.random() * 4)] },
+                emphasis: { textStyle: { textShadowBlur: 8, textShadowColor: 'rgba(0,0,0,0.2)', color: colors.red } },
+                data: wordData
+            }]
+        });
+    }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>桥画——庆元廊桥群 | 中国古代桥梁自然科学成就</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700;900&display=swap');
+
+        :root {
+            --paper-bg: #f5f1e7;       
+            --ink-main: #2c3e50;       
+            --seal-red: #b93a32;       
+            --wood-gold: #c69c6d;      
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; outline: none; }
+        
+        body { 
+            font-family: 'Noto Serif SC', serif; 
+            background-color: var(--paper-bg); 
+            background-image: linear-gradient(rgba(198, 156, 109, 0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(198, 156, 109, 0.1) 1px, transparent 1px);
+            background-size: 30px 30px; 
+            color: var(--ink-main); 
+            overflow: hidden; height: 100vh; display: flex; flex-direction: column; 
+        }
+
+        /* 顶部导航（与第一页统一） */
+        .header { 
+            height: 80px; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            padding: 0 40px; 
+            border-bottom: 2px solid rgba(198, 156, 109, 0.3); 
+            background: linear-gradient(180deg, rgba(245,241,231,0.98) 0%, rgba(245,241,231,0) 100%);
+            flex-shrink: 0; 
+            z-index: 100;
+        }
+        .header-logo { 
+            font-size: 28px; 
+            color: #2c3e50; 
+            font-weight: 900; 
+            letter-spacing: 5px; 
+            text-shadow: 2px 2px 10px rgba(185,58,50,0.1);
+            white-space: nowrap;
+        }
+        .header-logo span { color: #b93a32; }
+        
+        /* 导航按钮区域（右侧，加宽） */
+        .header-nav {
+            display: flex;
+            gap: 30px;
+            background: rgba(255,255,255,0.5);
+            padding: 6px 20px;
+            border-radius: 50px;
+            backdrop-filter: blur(4px);
+            margin-left: auto;
+        }
+        .nav-btn {
+            font-size: 16px;
+            font-weight: 900;
+            color: #64748b;
+            text-decoration: none;
+            padding: 10px 24px;
+            border-radius: 40px;
+            transition: all 0.3s;
+            white-space: nowrap;
+        }
+        .nav-btn:hover, .nav-btn.active {
+            background: var(--seal-red);
+            color: #fff;
+            box-shadow: 0 4px 12px rgba(185,58,50,0.3);
+        }
+
+        /* 主体布局 */
+        .main-container { flex: 1; display: flex; gap: 25px; padding: 20px 40px; height: calc(100vh - 80px - 40px); }
+
+        /* 左栏：地图区域 */
+        .left-col { 
+            flex: 0 0 40%; display: flex; flex-direction: column; position: relative;
+        }
+        
+        .intro-section-nocard { padding: 5px 0 15px 0; z-index: 10; }
+        .intro-title { 
+            font-size: 24px; font-weight: 900; color: var(--seal-red); margin-bottom: 8px; 
+            display: flex; align-items: center; gap: 8px; letter-spacing: 1px;
+        }
+        .intro-title::before { content: ''; width: 5px; height: 18px; background: var(--wood-gold); border-radius: 2px; }
+        .intro-text { 
+            font-size: 17px; color: var(--ink-main); line-height: 1.8; text-align: justify; font-weight: 600;
+        }
+
+        .map-section-nocard { 
+            flex: 1; 
+            width: 100%; 
+            position: relative; 
+            min-height: 400px;   /* 确保地图有足够高度 */
+            background: radial-gradient(circle at center, rgba(198, 156, 109, 0.15) 0%, transparent 70%);
+            overflow: hidden;
+            border-radius: 8px;
+        }
+        .static-map {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;  /* 完整显示图片，不裁剪 */
+            border-radius: 8px;
+        }
+
+        /* 地图来源标注 */
+        .map-source {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            background: rgba(0,0,0,0.6);
+            color: #fff;
+            font-size: 10px;
+            padding: 4px 8px;
+            border-radius: 4px;
+            z-index: 10;
+            pointer-events: none;
+            font-family: 'Courier New', monospace;
+            letter-spacing: 0.5px;
+            backdrop-filter: blur(2px);
+        }
+
+        /* 右栏：4个卡片网格（扩大卡片尺寸） */
+        .right-col { 
+            flex: 1; display: grid; 
+            grid-template-columns: repeat(2, 1fr); 
+            grid-template-rows: repeat(2, 1fr); 
+            gap: 22px;   /* 略微增加卡片间距 */
+        }
+        .data-card { 
+            background: linear-gradient(135deg, rgba(255,255,255,0.95) 0%, rgba(253, 251, 247, 0.8) 100%); 
+            border: 1px solid rgba(198,156,109,0.3); border-radius: 12px; 
+            box-shadow: 0 10px 30px rgba(44, 62, 80, 0.05); 
+            padding: 18px 22px;   /* 增加内边距，使卡片视觉上更大 */
+            transition: 0.3s cubic-bezier(0.25, 0.8, 0.25, 1); 
+            display: flex; flex-direction: column;
+        }
+        .data-card.active { 
+            border-color: var(--seal-red); transform: translateY(-5px); 
+            box-shadow: 0 15px 30px rgba(185, 58, 50, 0.15); 
+        }
+        
+        .card-title { 
+            font-size: 16px; font-weight: 900; color: var(--ink-main); 
+            border-bottom: 1px dashed rgba(198, 156, 109, 0.3); padding-bottom: 8px; margin-bottom: 8px; 
+            display: flex; align-items: center; gap: 8px;
+        }
+        .card-title::before { content: ''; width: 4px; height: 14px; background: var(--seal-red); border-radius: 2px; }
+        
+        .chart-box { flex: 1; width: 100%; min-height: 140px; position: relative;} 
+
+        .card-footer-source { 
+            font-family: 'Courier New', monospace; font-size: 10px; color: var(--wood-gold); 
+            font-weight: bold; background: rgba(198, 156, 109, 0.1); padding: 3px 8px; border-radius: 4px; 
+            border: 1px solid rgba(198,156,109,0.2); align-self: flex-end; margin-top: auto; 
+        }
+
+        /* 底部（删除数据来源文字，只保留一条细线） */
+        .footer {
+            height: 40px;
+            border-top: 1px dashed rgba(198, 156, 109, 0.4);
+        }
+        
+        @media (max-width: 1200px) {
+            .header { padding: 0 20px; }
+            .header-nav { gap: 15px; padding: 4px 12px; }
+            .nav-btn { font-size: 14px; padding: 6px 16px; }
+            .right-col { gap: 15px; }
+            .data-card { padding: 12px 16px; }
+            .map-source { font-size: 8px; bottom: 5px; left: 5px; }
+        }
+    </style>
+</head>
+<body>
+
+    <header class="header">
+        <div class="header-logo">双门桥 <span>・庆元廊桥群跨时空数据图谱</span></div>
+        
+        <div class="header-nav">
+            <a href="page1.html" class="nav-btn">匠造精微</a>
+            <a href="#" class="nav-btn active">稽古证史</a>
+            <a href="page3.html" class="nav-btn">文脉流芳</a>
+        </div>
+    </header>
+
+    <main class="main-container">
+        
+        <!-- 左侧：静态标准地图 -->
+        <div class="left-col">
+            <div class="intro-section-nocard">
+                <div class="intro-title">庆元古桥群 · 华夏木构工程学缩影</div>
+                <div class="intro-text">
+                    庆元县被誉为“中国木拱廊桥之乡”。以始建于北宋（1024年）的<b>双门桥</b>与<b>甫田桥</b>为技术滥觞，庆元不仅奠定了南方编梁木拱工艺的原点坐标，更在后世演进出<b>如龙桥</b>（全国重点文保）、<b>兰溪桥</b>（罕见大跨度单孔）等杰作。底图以双门桥为枢纽，勾勒出中国古代工匠依靠木构榫卯征服险恶地势的自然科学史诗。
+                </div>
+            </div>
+            <div class="map-section-nocard">
+                <img src="qingyuan_map.jpg" alt="庆元县政区图" class="static-map">
+                <div class="map-source">审图号：GS（2024）0650号 | 来源：浙江省标准地图服务网站</div>
+            </div>
+        </div>
+
+        <!-- 右侧：4个高级卡片 -->
+        <div class="right-col">
+            
+            <!-- 卡片1：跨度演进柱状图 -->
+            <div class="glass-card data-card" id="card-1">
+                <div class="card-title">跨度演进 · 从 9m 到 36m</div>
+                <div id="chart-card1" class="chart-box"></div>
+            </div>
+            
+            <!-- 卡片2：历史连贯折线图 -->
+            <div class="glass-card data-card" id="card-2">
+                <div class="card-title">历史连贯 · 宋元明清遗存纪年</div>
+                <div id="chart-card2" class="chart-box"></div>
+            </div>
+
+            <!-- 卡片3：廊桥类型数量分布（真实数据） -->
+            <div class="glass-card data-card" id="card-3">
+                <div class="card-title">廊桥类型 · 数量分布</div>
+                <div id="chart-card3" class="chart-box"></div>
+            </div>
+
+            <!-- 卡片4：文保等级山峰图 -->
+            <div class="glass-card data-card" id="card-4">
+                <div class="card-title">文保分布 · 各级非遗数量留存</div>
+                <div id="chart-card4" class="chart-box"></div>
+            </div>
+
+        </div>
+    </main>
+
+    <footer class="footer"></footer>
+
+    <script>
+        let c1, c2, c3, c4;
+
+        const inkMain = '#2c3e50';
+        const sealRed = '#b93a32';
+        const woodGold = '#c69c6d';
+
+        // 真实业务数据
+        const bridges = [
+            { name: '甫田桥', span: 9.5, year: 1024, cardId: 'card-1' },
+            { name: '双门桥', span: 10.2, year: 1024, cardId: 'card-1' },
+            { name: '如龙桥', span: 19.5, year: 1625, cardId: 'card-2' },
+            { name: '黄水长桥', span: 17.45, year: 1754, cardId: 'card-3' },
+            { name: '兰溪桥', span: 36.8, year: 1574, cardId: 'card-4' }
+        ];
+        
+        const bridgeColors = ['#505372', '#c69c6d', '#2c3e50', '#b93a32', '#8b5a2b'];
+
+        function initCharts() {
+            // ==========================================
+            // 卡片1：跨度演进柱状图
+            // ==========================================
+            c1 = echarts.init(document.getElementById('chart-card1'));
+            const coloredData = bridges.map((b, idx) => ({
+                value: b.span,
+                itemStyle: { color: bridgeColors[idx % bridgeColors.length], borderRadius: [3,3,0,0] }
+            }));
+
+            c1.setOption({
+                tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                grid: { left: '15%', right: '5%', top: 25, bottom: 25 },
+                xAxis: { type: 'category', data: bridges.map(b => b.name), axisLabel: { interval: 0, fontWeight: 'bold', fontSize: 10, color: inkMain } },
+                yAxis: { type: 'value', splitLine: { lineStyle: { type: 'dashed', color: 'rgba(0,0,0,0.1)' } } },
+                series: [{
+                    type: 'bar', barWidth: '40%',
+                    label: { show: true, position: 'top', formatter: '{c}m', fontWeight: 'bold', fontSize: 10 },
+                    data: coloredData
+                }]
+            });
+
+            // ==========================================
+            // 卡片2：历史连贯折线图（带滑块）
+            // ==========================================
+            c2 = echarts.init(document.getElementById('chart-card2'));
+            const bridgeNames = bridges.map(b => b.name);
+            const yearData = bridges.map(b => b.year);
+
+            c2.setOption({
+                tooltip: { trigger: 'axis', formatter: '{b}<br/>始建: {c} 年' },
+                grid: { top: '15%', left: '15%', right: '10%', bottom: '25%' },
+                xAxis: { type: 'category', boundaryGap: false, data: bridgeNames, axisLabel: { color: inkMain, fontSize: 10, fontWeight: 'bold' } },
+                yAxis: { type: 'value', min: 900, splitLine: { show: false }, axisLabel: {fontSize: 10} },
+                dataZoom: [{ type: 'inside', start: 0, end: 100 }, { start: 0, end: 100, height: 8, bottom: 0, borderColor: 'transparent', backgroundColor: 'rgba(198,156,109,0.1)', fillerColor: 'rgba(185,58,50,0.2)' }],
+                series: [{
+                    name: '始建年份', type: 'line', smooth: true, symbol: 'circle', symbolSize: 6,
+                    lineStyle: { color: sealRed, width: 2 },
+                    areaStyle: {
+                        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                            { offset: 0, color: 'rgba(185,58,50,0.4)' }, { offset: 1, color: 'rgba(185,58,50,0.02)' }
+                        ])
+                    },
+                    label: { show: true, position: 'top', formatter: '{c}年', fontWeight: 'bold', fontSize: 10, color: sealRed },
+                    data: yearData
+                }]
+            });
+
+            // ==========================================
+            // 卡片3：廊桥类型数量分布（真实数据：木拱21、平梁26、石拱50）
+            // ==========================================
+            c3 = echarts.init(document.getElementById('chart-card3'));
+            c3.setOption({
+                tooltip: { trigger: 'item', formatter: '{b}: {c} 座' },
+                grid: { left: '30%', right: '5%', top: 20, bottom: 20 },
+                xAxis: { type: 'value', name: '数量 (座)' },
+                yAxis: { type: 'category', data: ['石拱廊桥', '平梁廊桥', '木拱廊桥'], axisLabel: { fontWeight: 'bold' } },
+                series: [{
+                    type: 'bar', data: [50, 26, 21],
+                    itemStyle: { color: sealRed, borderRadius: [0, 6, 6, 0], shadowBlur: 6, shadowColor: 'rgba(185,58,50,0.3)' },
+                    label: { show: true, position: 'right', fontWeight: 'bold', fontSize: 12 }
+                }]
+            });
+
+            // ==========================================
+            // 卡片4：文保等级山峰图
+            // ==========================================
+            c4 = echarts.init(document.getElementById('chart-card4'));
+            
+            const levelCats = ['国家级', '省级', '县级'];
+            const levelData = [1, 1, 3];
+
+            const mountainPath = 'path://M10 100 C 35 100 45 0 50 0 C 55 0 65 100 90 100 Z';
+
+            c4.setOption({
+                tooltip: { trigger: 'axis', axisPointer: { type: 'none' }, formatter: '{b}: {c} 座' },
+                grid: { top: '25%', left: '15%', right: '10%', bottom: '20%' },
+                xAxis: { 
+                    data: levelCats, 
+                    axisLabel: {fontWeight: 'bold', color: inkMain, fontSize: 11},
+                    axisTick: {show: false},
+                    axisLine: { lineStyle: { color: woodGold } }
+                },
+                yAxis: { 
+                    splitLine: { lineStyle: { type: 'dashed', color: 'rgba(0,0,0,0.1)' } }, 
+                    axisLabel: {fontSize: 10} 
+                },
+                series: [
+                    {
+                        name: '文保数量',
+                        type: 'pictorialBar', 
+                        symbol: mountainPath,
+                        barWidth: '200%', 
+                        data: [
+                            { value: 1, itemStyle: { color: '#b93a32', opacity: 0.65 } }, 
+                            { value: 1, itemStyle: { color: '#c69c6d', opacity: 0.65 } }, 
+                            { value: 3, itemStyle: { color: '#2c3e50', opacity: 0.65 } }  
+                        ],
+                        label: { show: true, position: 'top', formatter: '{c} 座', fontWeight: 'bold', fontSize: 11, color: inkMain },
+                        animationEasing: 'elasticOut',
+                        animationDelay: function (idx) { return idx * 200; } 
+                    }
+                ]
+            });
+        }
+
+        window.onload = function() {
+            initCharts();
+            window.addEventListener('resize', () => {
+                c1.resize(); c2.resize(); c3.resize(); c4.resize();
+            });
+        };
+    </script>
+</body>
+</html>

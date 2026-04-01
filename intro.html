@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数解双门桥 - 宋代木拱廊桥全维度数据可视化设计</title>
+    
+    <!-- 引入 3D 引擎 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;700;900&display=swap');
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body, html {
+            width: 100%; height: 100%; overflow: hidden;
+            background-color: #030508; /* 极夜深渊黑 */
+            font-family: 'Noto Serif SC', serif;
+            color: #fff;
+            perspective: 1000px;
+        }
+
+        /* --- 层级 1：底层噪点与扫描线 --- */
+        .scanlines {
+            position: absolute; inset: 0; z-page1: 99; pointer-events: none;
+            background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,0) 50%, rgba(0,0,0,0.2) 50%, rgba(0,0,0,0.2));
+            background-size: 100% 4px; opacity: 0.15;
+        }
+        .noise-bg {
+            position: absolute; inset: 0; z-page1: 0; opacity: 0.05;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        /* --- 层级 2: 动态拓扑粒子背景 --- */
+        #canvas-bg {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-page1: 1; opacity: 0.45; pointer-events: none;
+        }
+
+        /* --- 层级 3：3D 全息桥梁模型容器 --- */
+        #intro-3d-canvas {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-page1: 5; pointer-events: none; 
+            opacity: 0; transition: opacity 2s ease-in-out; 
+        }
+
+        /* 测绘辅助线 */
+        .crosshair { position: absolute; background: rgba(198, 156, 109, 0.15); z-page1: 6; pointer-events: none;}
+        .cross-h { width: 100vw; height: 1px; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+        .cross-v { width: 1px; height: 100vh; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+
+        /* --- 层级 4：巨幕标题 --- */
+        .title-group {
+            position: absolute; top: 48%; left: 50%; transform: translate(-50%, -50%) translateZ(50px);
+            z-page1: 10; text-align: center; display: flex; flex-direction: column; align-items: center;
+            pointer-events: none;
+        }
+        .main-title {
+            font-size: 6.5rem; 
+            font-weight: 900; letter-spacing: 0.1em; margin-left: 0.1em;
+            background: linear-gradient(180deg, #ffffff 0%, #c69c6d 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            text-shadow: 0 10px 40px rgba(0, 0, 0, 0.9);
+            opacity: 0; filter: blur(20px); transform: scale(1.2);
+            animation: textReveal 2s cubic-bezier(0.16, 1, 0.3, 1) forwards 0.5s;
+        }
+        .sub-title {
+            font-size: 1.5rem; 
+            letter-spacing: 0.3em; margin-left: 0.3em;
+            color: #c69c6d; margin-top: 15px; font-weight: 700;
+            opacity: 0; animation: fadeIn 1s forwards 2s; text-shadow: 0 2px 8px rgba(0,0,0,0.9);
+        }
+
+        #loading-status {
+            position: absolute; top: 55%; left: 50%; transform: translate(-50%, -50%);
+            font-family: 'Courier New', monospace; font-size: 12px; color: #c69c6d; letter-spacing: 4px;
+            z-page1: 10; opacity: 0; animation: fadeIn 1s forwards;
+        }
+
+        /* --- 🌟 层级 5：角落史诗级人文数据模块 --- */
+        .hud-corner {
+            position: absolute; padding: 30px; z-page1: 20; display: flex; flex-direction: column;
+            pointer-events: none; opacity: 0; transition: opacity 1s;
+        }
+        .hud-top-left { top: 0; left: 0; border-left: 2px solid #b93a32; border-top: 2px solid #b93a32; margin: 40px; }
+        .hud-bottom-right { bottom: 0; right: 0; border-right: 2px solid #c69c6d; border-bottom: 2px solid #c69c6d; margin: 40px; margin-bottom: 70px; text-align: right; }
+        
+        /* 汉字大标题放大 */
+        .cultural-title-cn {
+            font-family: 'Noto Serif SC', serif; font-size: 32px; font-weight: 900; 
+            letter-spacing: 4px; color: #f5f1e7; margin-bottom: 5px;
+            text-shadow: 0 0 15px rgba(255,255,255,0.2);
+        }
+        /* 英文辅助说明文字 */
+        .cultural-title-en {
+            font-family: 'Courier New', monospace; font-size: 11px; letter-spacing: 2px; 
+            color: rgba(198, 156, 109, 0.8); text-transform: uppercase;
+        }
+        /* 数字组合布局 */
+        .data-group { display: flex; align-items: baseline; gap: 10px; margin-top: 15px; }
+        .hud-bottom-right .data-group { justify-content: flex-end; }
+        
+        .hud-value { 
+            font-family: 'Courier New', monospace; font-size: 52px; font-weight: 900; 
+            color: #b93a32; text-shadow: 0 0 25px rgba(185, 58, 50, 0.8); line-height: 1;
+        }
+        .cultural-suffix {
+            font-family: 'Noto Serif SC', serif; font-size: 18px; font-weight: 700; 
+            color: rgba(255,255,255,0.8); letter-spacing: 2px;
+        }
+
+        /* --- 赛事专属排版：底部权威标注重镇 --- */
+        .footer-bar {
+            position: absolute; bottom: 20px; left: 40px; right: 40px;
+            display: flex; justify-content: space-between; align-items: flex-end;
+            z-page1: 30; pointer-events: none; opacity: 0; transition: opacity 1.5s;
+        }
+        .footer-left { font-size: 14px; color: rgba(255,255,255,0.4); letter-spacing: 1px; }
+        .footer-right { font-size: 14px; color: rgba(255,255,255,0.4); letter-spacing: 1px; text-align: right; }
+        .footer-center {
+            position: absolute; left: 50%; transform: translateX(-50%); bottom: 0;
+            font-size: 12px; color: rgba(198, 156, 109, 0.6); letter-spacing: 2px;
+        }
+
+        /* 按钮组样式 */
+        .buttons-wrapper {
+            position: absolute; bottom: 12vh; left: 50%; transform: translateX(-50%);
+            z-page1: 30; display: flex; gap: 30px; flex-wrap: wrap; justify-content: center;
+            opacity: 0; transition: opacity 1.5s;
+            pointer-events: none;
+        }
+        .btn-enter {
+            background: rgba(185, 58, 50, 0.1); border: 1px solid #b93a32; color: #f5f1e7;
+            padding: 12px 28px; font-size: 16px; font-weight: 700;
+            cursor: pointer; letter-spacing: 2px; font-family: 'Noto Serif SC', serif;
+            position: relative; overflow: hidden; transition: all 0.4s;
+            backdrop-filter: blur(5px); border-radius: 40px;
+            pointer-events: auto;
+        }
+        .btn-enter::before {
+            content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(198, 156, 109, 0.4), transparent);
+            transition: all 0.5s;
+        }
+        .btn-enter:hover {
+            background: #b93a32; box-shadow: 0 0 30px rgba(185, 58, 50, 0.8);
+            letter-spacing: 4px;
+        }
+        .btn-enter:hover::before { left: 100%; }
+
+        @keyframes textReveal { to { opacity: 1; filter: blur(0); transform: scale(1); } }
+        @keyframes fadeIn { to { opacity: 1; } }
+        #flash-bang { position: fixed; inset: 0; background: #f5f1e7; z-page1: 999999; opacity: 0; pointer-events: none; transition: opacity 0.8s ease-in; }
+
+        /* 响应式 */
+        @media (max-width: 800px) {
+            .buttons-wrapper { gap: 15px; bottom: 8vh; }
+            .btn-enter { padding: 8px 20px; font-size: 14px; }
+            .main-title { font-size: 3.5rem; }
+            .sub-title { font-size: 1rem; }
+            .cultural-title-cn { font-size: 24px; }
+            .hud-value { font-size: 36px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="noise-bg"></div>
+    <div class="scanlines"></div>
+    
+    <canvas id="canvas-bg"></canvas>
+
+    <div class="crosshair cross-h"></div>
+    <div class="crosshair cross-v"></div>
+
+    <div id="intro-3d-canvas"></div>
+
+    <div class="title-group" id="titles">
+        <div class="main-title">数解双门桥</div>
+        <div class="sub-title">宋代木拱廊桥全维度数据可视化设计</div>
+    </div>
+    <div id="loading-status">FETCHING AI MESH DATA...</div>
+
+    <!-- 左上角 -->
+    <div class="hud-corner hud-top-left" id="hud-1">
+        <div class="cultural-title-cn">一桥越千年</div>
+        <div class="cultural-title-en">A Single Bridge Crossing a Thousand Years</div>
+        <div class="data-group">
+            <div class="hud-value" data-target="1004" data-suffix="">0000</div>
+            <div class="cultural-suffix">年始建</div>
+        </div>
+        <div class="cultural-title-en" style="margin-top: 8px;">Originally Constructed in 1004 A.D.</div>
+    </div>
+
+    <!-- 右下角 -->
+    <div class="hud-corner hud-bottom-right" id="hud-2">
+        <div class="cultural-title-cn">双门载文脉</div>
+        <div class="cultural-title-en">Dual Gates Carrying Cultural Context</div>
+        <div class="data-group">
+            <div class="hud-value" data-target="26" data-suffix="">00</div>
+            <div class="cultural-suffix">位进士传奇</div>
+        </div>
+        <div class="cultural-title-en" style="margin-top: 8px;">The Legend of 26 Imperial Scholars</div>
+    </div>
+
+    <!-- 底部标注 -->
+    <div class="footer-bar" id="footer-tags">
+        <div class="footer-left">联合国人类非物质文化遗产・中国木拱桥传统营造技艺核心实物标本</div>
+        <div class="footer-right">浙江省庆元县县级文物保护单位</div>
+    </div>
+
+    <!-- 三个按钮组 -->
+    <div class="buttons-wrapper" id="enter-buttons">
+        <button class="btn-enter" onclick="igniteSystem('page1.html')">匠造精微</button>
+        <button class="btn-enter" onclick="igniteSystem('page2.html')">稽古证史</button>
+        <button class="btn-enter" onclick="igniteSystem('page3.html')">文脉流芳</button>
+    </div>
+
+    <div id="flash-bang"></div>
+
+    <script>
+        // ==========================================
+        // 1. HTML5 Canvas 拓扑粒子特效
+        // ==========================================
+        const canvas = document.getElementById('canvas-bg');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+        let particles = [];
+
+        function initCanvas() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            particles = [];
+            for (let i = 0; i < 128; i++) {
+                particles.push({
+                    x: Math.random() * width, y: Math.random() * height,
+                    vx: (Math.random() - 0.5) * 0.5, vy: (Math.random() - 0.5) * 0.5,
+                    radius: Math.random() * 2 + 1
+                });
+            }
+        }
+
+        function drawParticles() {
+            ctx.clearRect(0, 0, width, height);
+            ctx.fillStyle = 'rgba(198, 156, 109, 0.6)';
+            ctx.lineWidth = 0.5;
+
+            for (let i = 0; i < particles.length; i++) {
+                let p = particles[i];
+                p.x += p.vx; p.y += p.vy;
+
+                if (p.x < 0 || p.x > width) p.vx *= -1;
+                if (p.y < 0 || p.y > height) p.vy *= -1;
+
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                for (let j = i + 1; j < particles.length; j++) {
+                    let p2 = particles[j];
+                    let dist = Math.sqrt(Math.pow(p.x - p2.x, 2) + Math.pow(p.y - p2.y, 2));
+                    if (dist < 120) {
+                        ctx.strokeStyle = `rgba(185, 58, 50, ${1 - dist/120})`;
+                        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+                    }
+                }
+            }
+            requestAnimationFrame(drawParticles);
+        }
+        initCanvas(); drawParticles();
+
+        // ==========================================
+        // 2. WebGL: Three.js 3D 全息桥梁线框
+        // ==========================================
+        const container3d = document.getElementById('intro-3d-canvas');
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 0, 45);
+
+        const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        container3d.appendChild(renderer.domElement);
+
+        const bridgeModel = new THREE.Group();
+        scene.add(bridgeModel);
+
+        const loader = new THREE.OBJLoader();
+        loader.load('model_wireframe.obj', function (obj) {
+            obj.traverse(function (child) {
+                if (child.isMesh) {
+                    child.material = new THREE.MeshBasicMaterial({
+                        color: 0xc69c6d, wireframe: true, transparent: true,
+                        opacity: 0.35, blending: THREE.AdditiveBlending 
+                    });
+                }
+            });
+            obj.scale.set(20, 20, 20); 
+            obj.position.set(0, 2, 0); 
+            bridgeModel.add(obj);
+
+            triggerDataDecryption();
+        }, undefined, function(e){
+            console.error('模型加载失败，请确保 model_wireframe.obj 在同目录', e);
+            triggerDataDecryption();
+        });
+
+        // ==========================================
+        // 3. 全局交互：鼠标视差 (联动 3D 与 CSS)
+        // ==========================================
+        const titleGroup = document.getElementById('titles');
+        let mouseX = 0, mouseY = 0, targetX = 0, targetY = 0;
+        const windowHalfX = window.innerWidth / 2, windowHalfY = window.innerHeight / 2;
+
+        document.addEventListener('mousemove', (e) => {
+            mouseX = (e.clientX - windowHalfX); mouseY = (e.clientY - windowHalfY);
+        });
+
+        function animate3D() {
+            requestAnimationFrame(animate3D);
+
+            bridgeModel.rotation.y += 0.001;
+
+            targetX += (mouseX - targetX) * 0.05;
+            targetY += (mouseY - targetY) * 0.05;
+
+            titleGroup.style.transform = `translate(-50%, -50%) translateZ(50px) translateX(${-targetX * 0.02}px) translateY(${-targetY * 0.02}px)`;
+            
+            camera.position.x = (targetX * 0.02);
+            camera.position.y = (-targetY * 0.02);
+            camera.lookAt(scene.position);
+
+            renderer.render(scene, camera);
+        }
+        animate3D();
+
+        window.addEventListener('resize', () => {
+            initCanvas(); 
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight); 
+        });
+
+        // ==========================================
+        // 4. 数据解锁与UI浮现动画
+        // ==========================================
+        function triggerDataDecryption() {
+            const statusText = document.getElementById('loading-status');
+            statusText.style.color = "#b93a32"; statusText.innerText = "SYSTEM DECRYPTED";
+            setTimeout(() => { statusText.style.display = 'none'; }, 1000);
+
+            // 揭幕式 UI 解锁
+            document.getElementById('intro-3d-canvas').style.opacity = '1';
+            document.getElementById('hud-1').style.opacity = '1';
+            document.getElementById('hud-2').style.opacity = '1';
+            document.getElementById('footer-tags').style.opacity = '1'; 
+            document.getElementById('enter-buttons').style.opacity = '1';
+            document.getElementById('enter-buttons').style.pointerEvents = 'auto';
+
+            // 赛博乱码翻滚特效
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&*';
+            document.querySelectorAll('.hud-value').forEach(element => {
+                const targetStr = element.getAttribute('data-target');
+                const suffix = element.getAttribute('data-suffix');
+                let iterations = 0; const maxIterations = 40;
+
+                const interval = setInterval(() => {
+                    element.innerText = targetStr.split('').map((char, page1) => {
+                        if(page1 < iterations / (maxIterations / targetStr.length)) return char;
+                        return chars[Math.floor(Math.random() * chars.length)];
+                    }).join('') + suffix;
+
+                    if(iterations >= maxIterations) {
+                        clearInterval(interval); element.innerText = targetStr + suffix;
+                    }
+                    iterations++;
+                }, 40);
+            });
+        }
+
+        // ==========================================
+        // 5. 白场闪光弹无缝转场（支持三个页面）
+        // ==========================================
+        function igniteSystem(targetPage) {
+            const flash = document.getElementById('flash-bang');
+            const btns = document.querySelectorAll('.btn-enter');
+            btns.forEach(btn => btn.style.transform = 'scale(0.9)');
+            
+            setTimeout(() => {
+                flash.style.opacity = '1';
+                setTimeout(() => { 
+                    window.location.href = targetPage; 
+                }, 800);
+            }, 200);
+        }
+    </script>
+</body>
+</html>
